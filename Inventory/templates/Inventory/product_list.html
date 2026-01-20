@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Product Inventory</h2>
+        <div class="btn-group shadow-sm">
+            <a href="{% url 'product_add' %}" class="btn btn-primary">Add Product</a>
+            <a href="{% url 'borrow_product' %}" class="btn btn-success">Borrow Product</a>
+            <a href="{% url 'loan_list' %}" class="btn btn-info text-white">View Loans</a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Company ID</th>
+                            <th>Serial Number</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Stock</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %} <tr>
+                            <td class="fw-bold text-primary">
+                                {{ product.company_id.company_id|default:"No ID" }}
+                            </td>
+                            <td class="text-muted small">
+                                {{ product.serial_number.serial_number|default:"No Serial" }}
+                            </td>
+                            <td>{{ product.product_name }}</td>
+                            <td>{{ product.category.category_name }}</td>
+                            <td>
+                                <span class="badge rounded-pill {% if product.quantity > 0 %}bg-success{% else %}bg-danger{% endif %}">
+                                    {{ product.quantity }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <a href="{% url 'product_edit' product.pk %}" class="btn btn-sm btn-outline-info">Edit</a>
+                                <a href="{% url 'product_delete' product.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center py-4">No products found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

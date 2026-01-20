@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold mb-0">Loan Records</h2>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom-0">
+            <ul class="nav nav-tabs card-header-tabs" id="loanTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link {% if not request.GET.status or request.GET.status == 'all' %}active{% endif %}" 
+                       href="?status=all" 
+                       role="tab">
+                        All Loans
+                        <span class="badge bg-secondary ms-1">{{ all_loans_count }}</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link {% if request.GET.status == 'on-loan' %}active{% endif %}" 
+                       href="?status=on-loan" 
+                       role="tab">
+                        On Loan
+                        <span class="badge bg-warning text-dark ms-1">{{ on_loan_count }}</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link {% if request.GET.status == 'returned' %}active{% endif %}" 
+                       href="?status=returned" 
+                       role="tab">
+                        Returned
+                        <span class="badge bg-secondary ms-1">{{ returned_count }}</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Company ID</th>
+                            <th>Serial Number</th>
+                            <th>Product</th>
+                            <th>Borrower</th>
+                            <th>Date Borrowed</th>
+                            <th>Status</th>
+                            <th class="pe-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loan in page_obj %}
+                        <tr>
+                            <td class="ps-4">{{ loan.product.company_id|default:"N/A" }}</td>
+                            <td>{{ loan.product.serial_number|default:"N/A" }}</td>
+                            <td>{{ loan.product.product_name }}</td>
+                            <td>{{ loan.name }}</td>
+                            <td>{{ loan.dated_borrowed|date:"M d, Y" }}</td>
+                            <td>
+                                {% if loan.is_returned %}
+                                    <span class="badge rounded-pill bg-secondary text-white">Returned</span>
+                                {% else %}
+                                    <span class="badge rounded-pill bg-warning text-dark">On Loan</span>
+                                {% endif %}
+                            </td>
+                            <td class="pe-4">
+                                {% if not loan.is_returned %}
+                                    <form action="{% url 'mark_returned' loan.pk %}" method="POST" style="display:inline;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-success">Mark Returned</button>
+                                    </form>
+                                {% else %}
+                                    <div class="text-muted small">
+                                        <i class="fas fa-check-circle"></i> 
+                                        {{ loan.dated_returned|date:"M d, Y" }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <p class="mb-0">No loan records found for this category.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% if is_paginated %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?status={{ request.GET.status }}&page={{ page_obj.previous_page_number }}">Previous</a>
+                </li>
+            {% endif %}
+            
+            <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+            
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?status={{ request.GET.status }}&page={{ page_obj.next_page_number }}">Next</a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
