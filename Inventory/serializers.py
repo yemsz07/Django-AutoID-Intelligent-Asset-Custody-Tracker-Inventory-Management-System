@@ -16,7 +16,6 @@ class SnumSerializer(serializers.ModelSerializer):
 class CategoriesSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categories
-        # Base sa model mo, 'category_name' ang field, hindi 'category_type'
         fields = ['id', 'category_name']
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -25,18 +24,25 @@ class ProductSerializer(serializers.ModelSerializer):
     company_id_str = serializers.CharField(source='company_id.company_id', read_only=True)
     serial_number_str = serializers.CharField(source='serial_number.serial_number', read_only=True)
     
-    # Gagamit tayo ng 'category' dahil ito ang eksaktong pangalan sa Product model mo
+    # dito naka lagay yung category kung Laptop or Desktop or Others
     category = serializers.PrimaryKeyRelatedField(queryset=Categories.objects.all())
-    # Para makita mo rin ang pangalan ng category sa response
+    # Para makita rin ang pangalan ng category sa response
     category_name = serializers.CharField(source='category.category_name', read_only=True)
 
     class Meta:
         model = Product
         fields = [
-            'id', 'product_name', 'description', 'quantity', 
-            'category', 'category_name',
-            'device_type', 'device_type_display', 
-            'company_id_str', 'serial_number_str', 'created_at'
+            'id', 
+            'product_name', 
+            'description', 
+            'quantity', 
+            'category', 
+            'category_name',
+            'device_type', 
+            'device_type_display', 
+            'company_id_str', 
+            'serial_number_str', 
+            'created_at'
         ]
         read_only_fields = ['id', 'created_at']
 

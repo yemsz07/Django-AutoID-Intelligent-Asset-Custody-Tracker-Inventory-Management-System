@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.core.exceptions import ValidationError
 import re
 import random
@@ -22,50 +22,73 @@ def validate_serial_number_format(value):
         )
 
 class company_number(models.Model):
-    # Dagdagan natin ng 'type' field para malaman kung L o D
+
     TYPE_CHOICES = [
         ('L', 'Laptop'),
         ('D', 'Desktop'),
     ]
-    device_type = models.CharField(max_length=1, choices=TYPE_CHOICES, null=True)
-    
+
+    device_type = models.CharField(
+        max_length=1,
+        choices=TYPE_CHOICES
+    )
+
     company_id = models.CharField(
         max_length=50,
         unique=True,
         validators=[validate_company_id_format],
-        help_text="Format: 192-168-X000 (e.g., 192-168-L0001)",
-        null=True,
-        blank=True
+        editable=False,   # 🔒 hindi na pwedeng i-edit kahit saan
+        help_text="Auto-generated. Format: 192-168-L0001"
     )
 
     def save(self, *args, **kwargs):
-        if not self.company_id and self.device_type:
+        """
+        Auto-generate company_id ONLY on creation.
+        Hindi na-o-overwrite sa edit.
+        Safe sa sabay-sabay na create.
+        """
+
+        # 🔑 CREATE lang (hindi UPDATE)
+        if self._state.adding:
+
+            if not self.device_type:
+                raise ValidationError(
+                    "device_type is required to generate company_id"
+                )
+
             prefix = "192-168"
-            # Find the last entry with the same device type
-            last_entry = company_number.objects.filter(
-                device_type=self.device_type,
-                company_id__isnull=False
-            ).order_by('id').last()
 
-            if last_entry and last_entry.company_id:
-                try:
-                    # Extract the number after the device type
-                    # Example: "192-168-L0012" -> "0012" -> 12
-                    last_num_str = last_entry.company_id.split(self.device_type)[-1]
-                    new_number = int(last_num_str) + 1
-                except (ValueError, IndexError):
-                    new_number = 1
-            else:
-                new_number = 1
+            # 🔒 Transaction-safe
+            with transaction.atomic():
+                last_entry = (
+                    company_number.objects
+                    .select_for_update()
+                    .filter(device_type=self.device_type)
+                    .order_by('-id')
+                    .first()
+                )
 
-        # Format: 192-168- + L/D + 0001
-        self.company_id = f"{prefix}-{self.device_type}{new_number:04d}"
-    
+                if last_entry and last_entry.company_id:
+                    # Example: 192-168-L0012 -> 12
+                    match = re.search(
+                        rf"{self.device_type}(\d+)$",
+                        last_entry.company_id
+                    )
+                    last_number = int(match.group(1)) if match else 0
+                else:
+                    last_number = 0
+
+                new_number = last_number + 1
+
+                self.company_id = (
+                    f"{prefix}-{self.device_type}{new_number:04d}"
+                )
+
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return self.company_id if self.company_id else f"New {self.get_device_type_display()}"
-    
+        return self.company_id
+
 
 class company_serial(models.Model):
     serial_number = models.CharField(
@@ -111,8 +134,21 @@ class Product(models.Model):
     quantity = models.IntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
     
+    def save(self, *args, **kwargs):
+        # PROTECT FOREIGN KEYS ON UPDATE
+        if self.pk:
+            original = Product.objects.get(pk=self.pk)
+            if self.company_id is None:
+                self.company_id = original.company_id
+            if self.serial_number is None:
+                self.serial_number = original.serial_number
+            if self.category is None:
+                self.category = original.category
+
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.company_id} - {self.serial_number} - {self.product_name} - {self.quantity} - {self.category} - {self.created_at}"
+        return f"{self.company_id} - {self.serial_number} - {self.product_name}"
 
 
 class Onloan(models.Model):

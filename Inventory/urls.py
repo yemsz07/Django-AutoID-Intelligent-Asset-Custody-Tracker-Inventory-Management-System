@@ -13,4 +13,5 @@ urlpatterns = [
 
     #DRF API
     path("post/", views.drf_product_list, name="post_list"),
+    path("post/<int:pk>/", views.drf_product_detail, name="post_detail"),
 ]
