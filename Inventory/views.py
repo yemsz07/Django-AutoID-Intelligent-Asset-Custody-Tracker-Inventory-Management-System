@@ -1,6 +1,6 @@
+from django.core.serializers import serialize
 from django.views.generic import ListView, DeleteView
-from django.urls import reverse_lazy
-from .models import Product, Onloan, company_number
+from .models import Product, Onloan
 from .forms import OnloanForm, ProductForm, CnumForm, SnumForm
 from django.core.paginator import Paginator
 from django.contrib import messages
@@ -10,13 +10,63 @@ from django.db import transaction
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils import timezone
 from django.shortcuts import render, redirect, get_object_or_404
+from rest_framework import generics
+from rest_framework.response import Response
+from rest_framework import status
+from .models import Product, Onloan
+from .serializers import ProductSerializer, OnloanSerializer
+from rest_framework.decorators import api_view
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import permission_classes
+from drf_spectacular.utils import extend_schema
+from django.urls import reverse_lazy
+from drf_spectacular.utils import OpenApiParameter
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .forms import CnumForm, SnumForm
+from .models import company_number, company_serial
 
 
-#==============================================
+
+#=========================================================
+# DRF Views
+#=========================================================
+
+
+@extend_schema(
+    request=ProductSerializer,
+    responses={201: ProductSerializer},
+    summary='Create a new product',
+    description='Create a new product the system will generate a company_id and serial_number in categories table write 28 if Desktop 26 if Laptop and 29 Others',
+    tags=['Products']
+    )
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def drf_product_list(request):
+    if request.method == 'GET':
+        products = Product.objects.select_related('company_id', 'serial_number').order_by('-created_at')
+        serializer = ProductSerializer(products, many=True)
+        return Response(serializer.data)
+
+    elif request.method == 'POST':
+        serializer = ProductSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    
+
+
+#=========================================================
 # Product Views Class
-#==============================================
+#=========================================================
 
-class ProductListView(LoginRequiredMixin, ListView):
+
+class ProductListView(LoginRequiredMixin,ListView):
     model = Product
     template_name = 'Inventory/product_list.html'
     context_object_name = 'products'
@@ -27,7 +77,7 @@ class ProductListView(LoginRequiredMixin, ListView):
         return Product.objects.select_related('company_id', 'serial_number', 'category').all()
 
 
-class ProductDeleteView(LoginRequiredMixin, DeleteView):
+class ProductDeleteView(LoginRequiredMixin,DeleteView):
     model = Product
     template_name = 'Inventory/product_confirm_delete.html'
     success_url = reverse_lazy('product_list')
@@ -148,8 +198,22 @@ def borrow_product(request):
     if request.method == 'POST':
         form = OnloanForm(request.POST)
         if form.is_valid():
-            form.save()
-            return redirect('loan_list')
+            # Create the loan record
+            loan = form.save(commit=False)
+            
+            # Set the product's quantity
+            product = loan.product
+            if product.quantity >= loan.quantity:
+                product.quantity -= loan.quantity
+                product.save()
+                
+                # Save the loan with the current user
+                loan.save()
+                messages.success(request, 'Product borrowed successfully!')
+                return redirect('loan_list')
+            else:
+                messages.error(request, 'Not enough quantity available!')
     else:
         form = OnloanForm()
+    
     return render(request, 'Inventory/borrow_product.html', {'form': form})

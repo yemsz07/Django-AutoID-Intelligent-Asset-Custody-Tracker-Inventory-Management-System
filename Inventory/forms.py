@@ -68,9 +68,11 @@ class CategoryForm(forms.ModelForm):
 class OnloanForm(forms.ModelForm):
     class Meta:
         model = Onloan
-        fields = ['quantity', 'product', 'name', 'contact', 'email', 'address']
+        fields = ['cnumber', 'snumber', 'product', 'name', 'contact', 'email', 'address', 'quantity']
 
         widgets = {
+            'cnumber': forms.Select(attrs={'class': 'form-control'}),
+            'snumber': forms.Select(attrs={'class': 'form-control'}),
             'product': forms.Select(attrs={'class': 'form-control'}),
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'contact': forms.TextInput(attrs={'class': 'form-control'}),
@@ -82,4 +84,5 @@ class OnloanForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['product'].queryset = Product.objects.filter(quantity__gt=0)
-
+        self.fields['cnumber'].queryset = company_number.objects.all()
+        self.fields['snumber'].queryset = company_serial.objects.all()

@@ -6,6 +6,7 @@ import string
 
 
 
+
 def validate_company_id_format(value):
     pattern = r'^\d{3}-\d{3}-[A-Z]\d{4}$'
     if not re.match(pattern, value):
@@ -115,6 +116,8 @@ class Product(models.Model):
 
 
 class Onloan(models.Model):
+    cnumber = models.ForeignKey(company_number, on_delete=models.SET_NULL, null=True, blank=True, related_name='onloans')
+    snumber = models.ForeignKey(company_serial, on_delete=models.SET_NULL, null=True, blank=True, related_name='onloans')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='borrowers')
     name = models.CharField(max_length=100)
     contact = models.CharField(max_length=100)
